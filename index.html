@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سایت‌ساز GM</title>
+<style>
+*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
+body{margin:0;background:#0f1226;color:#fff}
+header{padding:14px;text-align:center;background:linear-gradient(135deg,#6a11cb,#2575fc)}
+header h1{margin:0;font-size:26px} header p{margin:4px 0 0;opacity:.9;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px;background:#171b38;position:sticky;top:0;z-index:5}
+button{border:0;border-radius:10px;padding:9px 14px;background:#2a3060;color:#fff;cursor:pointer;font-size:14px}
+button:active{transform:scale(.97)} .primary{background:#00b894}.gold{background:#e17055}
+.wrap{display:grid;grid-template-columns:180px 1fr;gap:10px;padding:10px;max-width:1100px;margin:auto}
+.palette{background:#171b38;border-radius:14px;padding:10px;height:fit-content;position:sticky;top:64px}
+.palette h3{margin:4px 0 10px;font-size:15px}
+.palette button{display:block;width:100%;margin:6px 0;text-align:right;background:#232a55}
+.canvasWrap{background:#fff;border-radius:14px;min-height:70vh;overflow:hidden}
+#canvas{min-height:70vh;padding:18px;color:#222}
+.block{position:relative;border:2px dashed transparent;border-radius:10px;padding:10px;margin:8px 0}
+.block:hover,.block.sel{border-color:#6a11cb}
+.tools{position:absolute;top:-14px;left:6px;display:none;gap:4px;z-index:3}
+.block.sel .tools{display:flex}
+.tools button{padding:3px 8px;font-size:12px;border-radius:8px;background:#6a11cb}
+[contenteditable]{outline:none;min-height:1.2em}
+h1.b{font-size:34px;text-align:center;margin:6px} p.b{font-size:17px;line-height:1.9}
+.btn{display:block;width:fit-content;margin:auto;background:#6a11cb;color:#fff!important;padding:12px 28px;border-radius:30px;text-decoration:none;font-weight:bold}
+img.b{width:100%;border-radius:12px;display:block}
+.card{background:#f1f2f6;border-radius:14px;padding:18px;text-align:center;box-shadow:0 4px 14px #0002}
+hr.b{border:0;border-top:3px solid #dfe6e9}
+.spacer{height:40px}
+form.b input,form.b textarea{width:100%;padding:11px;margin:5px 0;border:1px solid #ccc;border-radius:10px;font-family:inherit}
+.editor{background:#171b38;border-radius:14px;padding:10px;margin:10px auto;max-width:1100px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-size:14px}
+input[type=color]{width:44px;height:34px;border:0;background:none}
+.hint{text-align:center;opacity:.75;font-size:13px;padding:8px}
+@media(max-width:700px){.wrap{grid-template-columns:1fr}.palette{position:static}.palette button{display:inline-block;width:auto;margin:4px}}
+</style>
+</head>
+<body>
+<header><h1>🛠️ سایت‌ساز GM</h1><p>بلوک رو انتخاب کن، متن رو ویرایش کن، سایتت رو دانلود کن!</p></header>
+<div class="bar">
+<button onclick="loadTpl('empty')">📄 خالی</button>
+<button onclick="loadTpl('shop')">🛒 فروشگاه</button>
+<button onclick="loadTpl('personal')">👤 شخصی</button>
+<button onclick="loadTpl('food')">🍔 رستوران</button>
+<button class="primary" onclick="downloadSite()">⬇️ دانلود سایت</button>
+<button class="gold" onclick="copyCode()">📋 کپی کد</button>
+</div>
+<div class="editor">
+<span>🎨 رنگ پس‌زمینه سایت:</span><input type="color" id="bgColor" value="#ffffff" oninput="setBg(this.value)">
+<span>رنگ متن بلوک انتخاب‌شده:</span><input type="color" id="txColor" value="#222222" oninput="setTx(this.value)">
+<span>رنگ پس‌زمینه بلوک:</span><input type="color" id="blColor" value="#f1f2f6" oninput="setBl(this.value)">
+</div>
+<div class="wrap">
+<div class="palette"><h3>🧱 بلوک‌ها (بزن اضافه بشه)</h3>
+<button onclick="addBlock('title')">📌 عنوان</button>
+<button onclick="addBlock('text')">📝 متن</button>
+<button onclick="addBlock('button')">🔘 دکمه</button>
+<button onclick="addBlock('image')">🖼️ عکس</button>
+<button onclick="addBlock('card')">🃏 کارت</button>
+<button onclick="addBlock('spacer')">↕️ فاصله</button>
+<button onclick="addBlock('line')">➖ خط جداکننده</button>
+<button onclick="addBlock('link')">🔗 ویدیو / لینک</button>
+<button onclick="addBlock('form')">✉️ فرم تماس</button>
+</div>
+<div class="canvasWrap"><div id="canvas"></div></div>
+</div>
+<p class="hint">روی هر بلوک بزن تا انتخاب بشه؛ متن‌ها مستقیم قابل ویرایش‌اند. پیش‌نمایش زنده است و پیش‌نویس خودکار ذخیره می‌شود.</p>
+<script>
+const canvas=document.getElementById('canvas');let sel=null;
+const T={
+title:'<h1 class="b" contenteditable="true">عنوان سایت من</h1>',
+text:'<p class="b" contenteditable="true">اینجا متن خودت رو بنویس. روی متن بزن و ویرایشش کن.</p>',
+button:'<a class="btn" href="#" contenteditable="true">کلیک کن</a>',
+image:'<img class="b" src="https://picsum.photos/900/420" alt="عکس">',
+card:'<div class="card"><h3 contenteditable="true">عنوان کارت</h3><p contenteditable="true">توضیح کارت اینجاست.</p></div>',
+spacer:'<div class="spacer"></div>',
+line:'<hr class="b">',
+link:'<p class="b" style="text-align:center"><a href="https://example.com" target="_blank" contenteditable="true">🔗 لینک / ویدیو رو اینجا بذار</a></p>',
+form:'<form class="b" onsubmit="event.preventDefault();alert(\'پیام ارسال شد ✅\')"><h3 contenteditable="true">تماس با ما</h3><input placeholder="نام شما"><input placeholder="شماره تماس"><textarea placeholder="پیام شما"></textarea><button class="btn" type="submit">ارسال پیام</button></form>'};
+function makeBlock(type,html){
+ const d=document.createElement('div');d.className='block';d.dataset.type=type;
+ d.innerHTML='<div class="tools"><button onclick="move(this,-1)">⬆️</button><button onclick="move(this,1)">⬇️</button><button onclick="del(this)">🗑️</button></div>'+(html||T[type]);
+ d.onclick=e=>{document.querySelectorAll('.block').forEach(b=>b.classList.remove('sel'));d.classList.add('sel');sel=d;};
+ d.addEventListener('input',save);return d;}
+function addBlock(type){const b=makeBlock(type);canvas.appendChild(b);b.click();save();b.scrollIntoView({behavior:'smooth',block:'center'});}
+function del(btn){btn.closest('.block').remove();sel=null;save();}
+function move(btn,dir){const b=btn.closest('.block');if(dir<0&&b.previousElementSibling)canvas.insertBefore(b,b.previousElementSibling);if(dir>0&&b.nextElementSibling)canvas.insertBefore(b.nextElementSibling,b);save();}
+function setBg(c){canvas.style.background=c;save();}
+function setTx(c){if(sel)sel.style.color=c;save();}
+function setBl(c){if(sel)sel.style.background=c;save();}
+function cleanHTML(){
+ const clone=canvas.cloneNode(true);
+ clone.querySelectorAll('.tools').forEach(t=>t.remove());
+ clone.querySelectorAll('.block').forEach(b=>{b.classList.remove('sel');b.removeAttribute('data-type');});
+ clone.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
+ return '<!DOCTYPE html>\n<html lang="fa" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سایت من</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:0}main{max-width:900px;margin:auto;padding:18px}h1{font-size:34px;text-align:center}p{font-size:17px;line-height:1.9}.btn{display:block;width:fit-content;margin:auto;background:#6a11cb;color:#fff;padding:12px 28px;border-radius:30px;text-decoration:none;font-weight:bold;border:0}img{width:100%;border-radius:12px}.card{background:#f1f2f6;border-radius:14px;padding:18px;text-align:center}hr{border:0;border-top:3px solid #dfe6e9}.spacer{height:40px}input,textarea{width:100%;padding:11px;margin:5px 0;border:1px solid #ccc;border-radius:10px;box-sizing:border-box}.block{padding:10px;margin:8px 0;border-radius:10px}</style></head><body style="background:'+(canvas.style.background||'#fff')+'"><main>'+clone.innerHTML+'</main></body></html>';}
+function downloadSite(){const blob=new Blob([cleanHTML()],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-site.html';a.click();}
+function copyCode(){navigator.clipboard.writeText(cleanHTML()).then(()=>alert('کد سایت کپی شد ✅'));}
+function save(){localStorage.setItem('gm-site-draft',JSON.stringify({bg:canvas.style.background,blocks:[...canvas.children].map(b=>({t:b.dataset.type,h:b.innerHTML.replace(/<div class="tools">.*?<\/div>/,''),s:b.getAttribute('style')||''}))}));}
+function restore(){try{const d=JSON.parse(localStorage.getItem('gm-site-draft'));if(!d||!d.blocks.length)return false;canvas.style.background=d.bg||'#fff';d.blocks.forEach(x=>{const b=makeBlock(x.t,x.h);b.setAttribute('style',x.s);canvas.appendChild(b);});return true;}catch(e){return false;}}
+const TPL={
+empty:[['title','<h1 class="b" contenteditable="true">سایت من</h1>'],['text']],
+shop:[['title','<h1 class="b" contenteditable="true">🛒 فروشگاه GM</h1>'],['image'],['card','<div class="card"><h3 contenteditable="true">محصول ویژه</h3><p contenteditable="true">قیمت: ۱۰۰ هزار تومان</p></div>'],['button','<a class="btn" href="#" contenteditable="true">خرید کن</a>'],['form']],
+personal:[['title','<h1 class="b" contenteditable="true">سلام! من GM هستم 👋</h1>'],['image'],['text','<p class="b" contenteditable="true">درباره من اینجا بنویس...</p>'],['link']],
+food:[['title','<h1 class="b" contenteditable="true">🍔 رستوران GM</h1>'],['image'],['card','<div class="card"><h3 contenteditable="true">منوی امروز</h3><p contenteditable="true">برگر ویژه + نوشابه</p></div>'],['button','<a class="btn" href="#" contenteditable="true">سفارش بده</a>'],['form']]};
+function loadTpl(name){if(canvas.children.length&&!confirm('سایت فعلی پاک بشه؟'))return;canvas.innerHTML='';TPL[name].forEach(x=>canvas.appendChild(makeBlock(x[0],x[1])));save();}
+if(!restore())loadTplSilent();
+function loadTplSilent(){TPL.personal.forEach(x=>canvas.appendChild(makeBlock(x[0],x[1])));}
+</script>
+</body>
+</html>
